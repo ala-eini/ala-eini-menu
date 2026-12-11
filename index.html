@@ -131,10 +131,30 @@ footer{background:#0F4F51;color:#EAF4F2;padding:24px 48px;display:flex;flex-wrap
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const key = (n,l,c) => [n,l||'',c].join('||');
   function categoryOf(button){ const cat=button.closest('.cat'); return cat ? cat.dataset.cat : 'offers'; }
+  function renderOffers(rows){
+    const host=document.querySelector('#offers .offs'); if(!host)return;
+    const oldImgs={};
+    host.querySelectorAll('.offer').forEach(card=>{const title=card.querySelector('.ot')?.textContent?.trim();const img=card.querySelector('img')?.getAttribute('src');if(title&&img)oldImgs[title]=img});
+    const groups=new Map();
+    rows.filter(x=>x.is_active).forEach(x=>{if(!groups.has(x.name))groups.set(x.name,[]);groups.get(x.name).push(x)});
+    host.innerHTML='';
+    groups.forEach((items,name)=>{
+      const card=document.createElement('div');card.className='offer';
+      const displayName=name.replace(/^عرض:\s*/, '');
+      const im=document.createElement('img');im.alt=displayName;im.width=320;im.height=400;im.src=items.find(x=>x.image_url)?.image_url||oldImgs[displayName]||'';card.appendChild(im);
+      const ob=document.createElement('div');ob.className='ob';
+      const title=document.createElement('div');title.className='ot';title.textContent=displayName;ob.appendChild(title);
+      const prs=document.createElement('div');prs.className='prs';
+      items.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='obtn';b.dataset.name=x.name;b.dataset.label=x.variant||'';b.dataset.price=String(x.price);b.dataset.productId=x.id;if(x.stock_quantity!==null&&x.stock_quantity!==undefined)b.dataset.stock=String(x.stock_quantity);b.disabled=x.stock_quantity===0;b.textContent=(x.variant?x.variant+' ':'')+x.price+' ج.م '+(x.stock_quantity===0?'غير متاح':'+');prs.appendChild(b)});
+      ob.appendChild(prs);card.appendChild(ob);host.appendChild(card);
+    });
+  }
   async function syncMenu(){
-    const {data,error}=await sb.from('menu_items').select('id,name,variant,price,category,is_active,sort_order').order('sort_order');
+    const {data,error}=await sb.from('menu_items').select('id,name,variant,price,category,is_active,sort_order,image_url,stock_quantity').order('sort_order');
     if(error){ console.warn('تعذر تحميل المنيو من Supabase:',error.message); return; }
-    const rows=data||[]; const lookup=new Map(rows.map(x=>[key(x.name,x.variant,x.category),x]));
+    const rows=data||[];
+    renderOffers(rows.filter(x=>x.category==='offers'));
+    const lookup=new Map(rows.map(x=>[key(x.name,x.variant,x.category),x]));
     const seen=new Set();
     document.querySelectorAll('button[data-price]').forEach(btn=>{
       const k=key(btn.dataset.name,btn.dataset.label,categoryOf(btn)); const item=lookup.get(k);
