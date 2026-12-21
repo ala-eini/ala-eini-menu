@@ -149,7 +149,25 @@ footer{background:#0F4F51;color:#EAF4F2;padding:24px 48px;display:flex;flex-wrap
       ob.appendChild(prs);card.appendChild(ob);host.appendChild(card);
     });
   }
+  async function syncCategories(){
+    const {data,error}=await sb.from('menu_categories').select('*').order('sort_order');
+    const home=document.querySelector('#menu .home'), list=document.querySelector('#menu .cats');
+    if(error||!data||!home||!list) return;
+    const all=sel=>Array.from(document.querySelectorAll(sel));
+    data.forEach(c=>{
+      const q='[data-cat="'+CSS.escape(c.slug)+'"]';
+      let card=home.querySelector('.card'+q), sec=list.querySelector('.cat'+q);
+      if(!card){ card=document.createElement('a'); card.className='card'; card.href='#cat-'+c.slug; card.dataset.cat=c.slug;
+        card.innerHTML=(c.image_url?'<img src="'+esc(c.image_url)+'" alt="" width="400" height="240">':'')+'<div class="cl"></div>'; home.appendChild(card); }
+      if(!sec){ sec=document.createElement('div'); sec.className='cat'; sec.id='cat-'+c.slug; sec.dataset.cat=c.slug;
+        sec.innerHTML='<div class="cathead"><h3></h3><button type="button" class="back jsonly">رجوع للأقسام</button></div><div class="box"></div>'; list.appendChild(sec); }
+      card.querySelector('.cl').textContent=c.name; sec.querySelector('h3').textContent=c.name;
+    });
+    const on=new Set(data.filter(c=>c.is_active).map(c=>c.slug));
+    all('#menu .card[data-cat]').forEach(el=>el.style.display=on.has(el.dataset.cat)?'':'none');
+  }
   async function syncMenu(){
+    await syncCategories();
     const {data,error}=await sb.from('menu_items').select('id,name,variant,price,category,is_active,sort_order,image_url,stock_quantity').order('sort_order');
     if(error){ console.warn('تعذر تحميل المنيو من Supabase:',error.message); return; }
     const rows=data||[];
@@ -280,8 +298,10 @@ function show(id){
   d.documentElement.classList.toggle('incat',!!id);
   var m=$('#menu');if(m&&m.scrollIntoView)m.scrollIntoView();
 }
-$$('.card').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();show(a.getAttribute('data-cat'))})});
-$$('.back').forEach(function(b){b.addEventListener('click',function(){show(null)})});
+d.addEventListener('click',function(e){
+  var a=e.target.closest('#menu .card[data-cat]');
+  if(a){e.preventDefault();show(a.getAttribute('data-cat'))}else if(e.target.closest('.back'))show(null);
+});
 function add(n,l,p,dl){
   var k=n+'|'+l,c=cart[k]||{n:n,l:l,p:p,q:0};c.q+=dl;
   if(c.q<=0)delete cart[k];else cart[k]=c;render();
